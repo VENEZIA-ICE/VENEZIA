@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://ublgbcjmzkbilrlpgmyv.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
 <title>Venezia Ice Bouskoura – Fiche de stock</title>
 <style>
 :root{--bg:#fdf3f8;--wash:#f9dcea;--card:#fff;--ink:#2a1a24;--mute:#7a6571;--line:#f0d3e2;--acc:#e5197c;--acc-ink:#fff;--bad:#b42318;--badbg:#fde8e6;--ok:#0f766e;--okbg:#dff3f0;
@@ -614,7 +617,8 @@ const jn=v=>+v||0;
 function jrGet(d){return S.jr.find(x=>x.date===d)}
 /* Solde espèces reporté : cumul des soldes espèces de toutes les journées avant la date d */
 function jrOpen(d){return S.jr.filter(r=>r.date<d).reduce((t,r)=>t+jrCalc(r).sol,0)}
-function jf(r){r=r||{};return jn(r.f)+(r.fl||[]).reduce((t,x)=>t+jn(x.m),0)}
+function jx(r){r=r||{};return(r.xl||[]).reduce((t,x)=>t+jn(x.m),0)}
+function jf(r){r=r||{};return jn(r.f)+(r.fl||[]).reduce((t,x)=>t+jn(x.m),0)+jx(r)}
 function jrCalc(r){r=r||{};const c=(r.c||[]).reduce((t,x)=>t+jn(x.m),0),e=jn(r.e1)+jn(r.e2),ca=jn(r.b)+c+jn(r.d)+e+jf(r);
  return{c,e,ca,sol:jn(r.a)-jn(r.b)-jn(r.d)-jn(r.e2)-jf(r),ec:jn(r.a)-ca}}
 function jrEnsure(){let r=jrGet(jrD);if(!r){r={id:uid(),date:jrD,a:0,b:0,d:0,e1:0,e2:0,f:0,c:[],fl:[]};S.jr.push(r)}return r}
@@ -631,6 +635,11 @@ function jrAddF(){const m=parseFloat($("jfm").value),w=$("jfw").value.trim();
  if(!isFinite(m)||m===0){alert("Saisissez un montant différent de 0 (négatif accepté, ex. retour d’avance).");return}
  const r=jrEnsure();r.fl=r.fl||[];r.fl.push({id:uid(),who:w,m,note:$("jfn").value.trim()});
  if(w&&!pl().some(x=>x.toLowerCase()===w.toLowerCase()))S.pers.push(w);save();render()}
+function jrAddX(){const m=parseFloat($("jxm").value),w=$("jxw").value.trim();
+ if(!isFinite(m)||m===0){alert("Saisissez un montant différent de 0.");return}
+ const r=jrEnsure();r.xl=r.xl||[];r.xl.push({id:uid(),who:w,m,note:$("jxn").value.trim()});
+ if(w&&!pl().some(x=>x.toLowerCase()===w.toLowerCase()))S.pers.push(w);save();render()}
+function jrDelX(i){const r=jrGet(jrD);if(!r)return;r.xl.splice(i,1);save();render()}
 function jrDelF(i){const r=jrGet(jrD);if(!r)return;r.fl.splice(i,1);save();render()}
 function jrDelF0(){const r=jrGet(jrD);if(!r)return;r.f=0;save();render()}
 function jrDelC(i){const r=jrGet(jrD);if(!r)return;r.c.splice(i,1);save();render()}
@@ -667,11 +676,11 @@ let jrF="",jrT="";
 function jrRng(){const m=jrD.slice(0,7),N=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();let f=jrF||m+"-01",t=jrT||m+"-"+String(N).padStart(2,"0");if(f>t){const x=f;f=t;t=x}return[f,t]}
 function jrDl(kind){const[f,t]=jrRng(),R=S.jr.filter(r=>r.date>=f&&r.date<=t).sort((a,b)=>a.date.localeCompare(b.date)).map(r=>[r,jrCalc(r)]);
  if(!R.length){alert("Aucune journée enregistrée entre le "+fd(f)+" et le "+fd(t)+".");return}
- const H=["Date","A","B (TPE)","C (bureau)","D (roi)","E (Glovo esp.)","G (Glovo ligne)","F (autre)","Chiffre d’affaires","Solde espèces"],
+ const H=["Date","A","B (TPE)","C (bureau)","D (roi)","E (Glovo esp.)","G (Glovo ligne)","F (autre + extra)","Chiffre d’affaires","Solde espèces"],
  rows=R.map(([r,c])=>[fd(r.date),jn(r.a),jn(r.b),c.c,jn(r.d),jn(r.e1),jn(r.e2),jf(r),c.ca,c.sol]),
  T=H.map((_,i)=>i?rows.reduce((s,x)=>s+x[i],0):"Total"),
  DC=[];R.forEach(([r])=>(r.c||[]).forEach(c=>DC.push([fd(r.date),c.who||"",c.note||"",jn(c.m)])));
- const DF=[];R.forEach(([r])=>{if(jn(r.f)>0)DF.push([fd(r.date),"","Ancien montant global",jn(r.f)]);(r.fl||[]).forEach(c=>DF.push([fd(r.date),c.who||"",c.note||"",jn(c.m)]))});
+ const DF=[];R.forEach(([r])=>{if(jn(r.f)>0)DF.push([fd(r.date),"","Ancien montant global",jn(r.f)]);(r.fl||[]).forEach(c=>DF.push([fd(r.date),c.who||"",c.note||"",jn(c.m)]));(r.xl||[]).forEach(c=>DF.push([fd(r.date),c.who||"","Extra : "+(c.note||""),jn(c.m)]))});
  const by={};DC.forEach(x=>{by[x[1]]=(by[x[1]]||0)+x[3]});
  const PP=Object.keys(by).sort().map(k=>[k,by[k]]),
  K=[["Nombre de journées",R.length,1],["Chiffre d’affaires total",T[8]],["Solde espèces total",T[9]],["Solde espèces reporté (clôture avant le "+fd(f)+")",jrOpen(f)],["Solde espèces de clôture de la période",jrOpen(f)+T[9]],["Dépenses bureau (C) total",T[3]],["Glovo total (E + G)",T[5]+T[6]],["Moyenne du chiffre d’affaires par jour",T[8]/R.length]],
@@ -702,12 +711,12 @@ function jourPage(){
  const r=jrGet(jrD)||{},x=jrCalc(r),m=jrD.slice(0,7),inp=(k,l)=>`<label>${l}<input type="number" min="0" step="any" inputmode="decimal" value="${jn(r[k])||""}" oninput="jrSet('${k}',this.value)" style="width:150px"></label>`;
  let h=`<div class="box"><h2>Enregistrer la journée</h2><div class="row" style="margin-bottom:12px"><label>Date<span style="display:flex;gap:6px;align-items:center"><input type="text" id="jrDt" value="${fdj(jrD)}" placeholder="jj-mm-aaaa" maxlength="10" inputmode="numeric" autocomplete="off" oninput="jrDtIn(this)" onchange="jrDtIn(this,true)" style="width:130px"><button type="button" class="btn sec" title="Calendrier" onclick="const p=$('jrDp');p.value=jrD;p.showPicker?p.showPicker():p.click()">📅</button><input type="date" id="jrDp" value="${esc(jrD)}" onchange="jrGo(this.value)" tabindex="-1" style="position:absolute;opacity:0;width:0;height:0;pointer-events:none"></span></label>${r.id?`<button class="btn del" onclick="jrDelDay()">Supprimer cette journée</button>`:""}</div>
  <div class="row">${inp("a","A – Chiffre d’affaires (caisse)")}${inp("b","B – TPE")}${inp("d","D – Dépenses roi")}${inp("e1","E – Glovo espèces")}${inp("e2","G – Glovo en ligne")}</div>
- <h2 style="margin-top:18px">C – Dépenses bureau (avec le nom de la personne)</h2>
- <div class="row"><label>Personne<input id="jcw" list="jcl" placeholder="Nom" style="width:170px"><datalist id="jcl">${pl().map(n=>`<option value="${esc(n)}">`).join("")}</datalist></label><label>Montant (MAD)<input type="number" id="jcm" step="any" inputmode="decimal" style="width:130px"></label><label>Note<input id="jcn" placeholder="Achat, avance…" style="width:200px"></label><button class="btn" onclick="jrAddC()">Ajouter</button></div>
- ${(r.c||[]).length?`<div class="tw" style="margin-top:10px"><table style="min-width:480px"><tr><th>Personne</th><th>Note</th><th class="n">Montant</th><th></th></tr>${r.c.map((c,i)=>`<tr><td>${esc(c.who)}</td><td>${esc(c.note)}</td><td class="n">${mad(c.m)}</td><td><button class="btn del" onclick="jrDelC(${i})">Supprimer</button></td></tr>`).join("")}</table></div>`:""}
  <h2 style="margin-top:18px">F – Autre (avec détails)</h2>
  <div class="row"><label>Personne<input id="jfw" list="jcl" placeholder="Nom (optionnel)" style="width:170px"></label><label>Montant (MAD)<input type="number" id="jfm" step="any" inputmode="decimal" style="width:130px"></label><label>Détail / Note<input id="jfn" placeholder="Motif, détail…" style="width:260px"></label><button class="btn" onclick="jrAddF()">Ajouter</button></div>
- ${(r.fl||[]).length||jn(r.f)>0?`<div class="tw" style="margin-top:10px"><table style="min-width:480px"><tr><th>Personne</th><th>Détail</th><th class="n">Montant</th><th></th></tr>${jn(r.f)>0?`<tr><td>—</td><td>Ancien montant global</td><td class="n">${mad(jn(r.f))}</td><td><button class="btn del" onclick="jrDelF0()">Supprimer</button></td></tr>`:""}${(r.fl||[]).map((c,i)=>`<tr><td>${esc(c.who)}</td><td>${esc(c.note)}</td><td class="n">${mad(c.m)}</td><td><button class="btn del" onclick="jrDelF(${i})">Supprimer</button></td></tr>`).join("")}<tr><td colspan="2"><b>Total F</b></td><td class="n"><b id="jc_f">${mad(jf(r))}</b></td><td></td></tr></table></div>`:""}</div>
+ ${(r.fl||[]).length||(r.c||[]).length||jn(r.f)>0?`<div class="tw" style="margin-top:10px"><table style="min-width:480px"><tr><th>Personne</th><th>Détail</th><th class="n">Montant</th><th></th></tr>${jn(r.f)>0?`<tr><td>—</td><td>Ancien montant global</td><td class="n">${mad(jn(r.f))}</td><td><button class="btn del" onclick="jrDelF0()">Supprimer</button></td></tr>`:""}${(r.c||[]).map((c,i)=>`<tr><td>${esc(c.who)}</td><td>${esc(c.note)} <i style="color:var(--mute)">(ancien : dépense bureau)</i></td><td class="n">${mad(c.m)}</td><td><button class="btn del" onclick="jrDelC(${i})">Supprimer</button></td></tr>`).join("")}${(r.fl||[]).map((c,i)=>`<tr><td>${esc(c.who)}</td><td>${esc(c.note)}</td><td class="n">${mad(c.m)}</td><td><button class="btn del" onclick="jrDelF(${i})">Supprimer</button></td></tr>`).join("")}<tr><td colspan="2"><b>Total F</b></td><td class="n"><b id="jc_f">${mad(jf(r)-jx(r))}</b></td><td></td></tr></table></div>`:""}
+ <h2 style="margin-top:18px">Extra (avec détails)</h2>
+ <div class="row"><label>Personne<input id="jxw" list="jcl" placeholder="Nom (optionnel)" style="width:170px"></label><label>Montant (MAD)<input type="number" id="jxm" step="any" inputmode="decimal" style="width:130px"></label><label>Détail / Note<input id="jxn" placeholder="Motif, détail…" style="width:260px"></label><button class="btn" onclick="jrAddX()">Ajouter</button></div>
+ ${(r.xl||[]).length?`<div class="tw" style="margin-top:10px"><table style="min-width:480px"><tr><th>Personne</th><th>Détail</th><th class="n">Montant</th><th></th></tr>${r.xl.map((c,i)=>`<tr><td>${esc(c.who)}</td><td>${esc(c.note)}</td><td class="n">${mad(c.m)}</td><td><button class="btn del" onclick="jrDelX(${i})">Supprimer</button></td></tr>`).join("")}<tr><td colspan="2"><b>Total Extra</b></td><td class="n"><b>${mad(jx(r))}</b></td><td></td></tr></table></div>`:""}</div>
  <div class="kpis"><div class="kpi"><b id="jc_c">${mad(x.c)}</b><span>C – dépenses bureau</span></div><div class="kpi"><b id="jc_e">${mad(x.e)}</b><span>Glovo total = E + G</span></div><div class="kpi"><b id="jc_ca">${mad(x.ca)}</b><span>Chiffre d’affaires = B + C + D + E + F + G</span></div><div class="kpi"><b id="jc_sol" class="${x.sol<-0.005?"out":""}">${mad(x.sol)}</b><span>Solde espèces = A − B − D − G − F</span></div></div>`;
  const N=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate(),days=[];
  for(let i=1;i<=N;i++){const d=m+"-"+String(i).padStart(2,"0"),q=jrGet(d);if(q)days.push([d,q,jrCalc(q)])}
@@ -717,15 +726,15 @@ function jourPage(){
 
 /* ===== Les charges = charges fixes + charges du mois ===== */
 function lchPage(){
- const t=tot(ym),m=ym,D=S.jr.filter(r=>r.date.slice(0,7)===m),cs=[].concat(...D.map(r=>(r.c||[]).map(c=>Object.assign({date:r.date},c)))).sort((a,b)=>a.date.localeCompare(b.date)),
-  C=cs.reduce((a,c)=>a+jn(c.m),0),Dr=D.reduce((a,r)=>a+jn(r.d),0),CM=C+Dr,fix=t.tot,by={};
- cs.forEach(c=>{by[c.who]=(by[c.who]||0)+jn(c.m)});
+ const t=tot(ym),m=ym,D=S.jr.filter(r=>r.date.slice(0,7)===m),cs=[].concat(...D.map(r=>[].concat((r.c||[]).map(c=>({date:r.date,t:"Bureau",who:c.who,note:c.note,m:c.m})),jn(r.d)>0?[{date:r.date,t:"Roi",who:"",note:"Dépenses roi",m:r.d}]:[],(r.fl||[]).map(c=>({date:r.date,t:"Autre",who:c.who,note:c.note,m:c.m})),(r.xl||[]).map(c=>({date:r.date,t:"Extra",who:c.who,note:c.note,m:c.m})),jn(r.f)>0?[{date:r.date,t:"Autre",who:"",note:"Ancien montant global",m:r.f}]:[]))).sort((a,b)=>a.date.localeCompare(b.date)),
+  C=D.reduce((a,r)=>a+(r.c||[]).reduce((s,c)=>s+jn(c.m),0),0),Dr=D.reduce((a,r)=>a+jn(r.d),0),Xa=D.reduce((a,r)=>a+jx(r),0),Fa=D.reduce((a,r)=>a+jf(r),0)-Xa,CM=C+Dr+Fa+Xa,fix=t.tot,by={};
+ cs.forEach(c=>{const k=c.who||"Sans nom";by[k]=(by[k]||0)+jn(c.m)});
  const kp=(v,l)=>`<div class="kpi"><b>${mad(v)}</b><span>${l}</span></div>`;
  let h=`<div class="box"><div class="row"><label>Mois<input type="month" value="${ym}" onchange="ym=this.value||ym;render()"></label></div></div>
  <div class="kpis">${kp(fix,"charges fixes du mois")}${kp(CM,"charges du mois (dépenses)")}${kp(fix+CM,"total des charges")}</div>
  <div class="box"><h2>Charges fixes (${m.split("-").reverse().join("/")})</h2><div class="tw"><table style="min-width:360px"><tr><td>Salaires</td><td class="n">${mad(t.sal)}</td></tr><tr><td>Suppléments de salaire</td><td class="n">${mad(t.sp)}</td></tr><tr><td>Loyer</td><td class="n">${mad(t.loyer)}</td></tr><tr><td>Électricité</td><td class="n">${mad(t.elec)}</td></tr><tr><td>Autres charges</td><td class="n">${mad(t.autre)}</td></tr><tr><td><b>Total charges fixes</b></td><td class="n"><b>${mad(fix)}</b></td></tr></table></div></div>
- <div class="box"><h2>Charges du mois (issues de la situation journalière)</h2><div class="tw"><table style="min-width:360px"><tr><td>C – Dépenses bureau</td><td class="n">${mad(C)}</td></tr><tr><td>D – Dépenses roi</td><td class="n">${mad(Dr)}</td></tr><tr><td><b>Total charges du mois</b></td><td class="n"><b>${mad(CM)}</b></td></tr></table></div></div>
- <div class="box"><h2>Dépenses bureau par personne</h2>`+(cs.length?`<div class="tw"><table style="min-width:420px"><tr><th>Personne</th><th class="n">Total du mois</th></tr>${Object.keys(by).sort().map(k=>`<tr><td>${esc(k)}</td><td class="n">${mad(by[k])}</td></tr>`).join("")}</table></div><h2 style="margin-top:16px">Détail</h2><div class="tw"><table style="min-width:520px"><tr><th>Date</th><th>Personne</th><th>Note</th><th class="n">Montant</th></tr>${cs.map(c=>`<tr><td>${fd(c.date)}</td><td>${esc(c.who)}</td><td>${esc(c.note)}</td><td class="n">${mad(c.m)}</td></tr>`).join("")}</table></div>`:`<div class="empty">Aucune dépense bureau ce mois-ci.</div>`)+`</div>
+ <div class="box"><h2>Charges du mois (issues de la situation journalière)</h2><div class="tw"><table style="min-width:360px">${C>0?`<tr><td>C – Dépenses bureau (anciennes)</td><td class="n">${mad(C)}</td></tr>`:""}<tr><td>D – Dépenses roi</td><td class="n">${mad(Dr)}</td></tr><tr><td>F – Autre (dépenses saisies)</td><td class="n">${mad(Fa)}</td></tr><tr><td>Extra</td><td class="n">${mad(Xa)}</td></tr><tr><td><b>Total charges du mois</b></td><td class="n"><b>${mad(CM)}</b></td></tr></table></div></div>
+ <div class="box"><h2>Toutes les dépenses du mois (par personne)</h2>`+(cs.length?`<div class="tw"><table style="min-width:420px"><tr><th>Personne</th><th class="n">Total du mois</th></tr>${Object.keys(by).sort().map(k=>`<tr><td>${esc(k)}</td><td class="n">${mad(by[k])}</td></tr>`).join("")}</table></div><h2 style="margin-top:16px">Détail</h2><div class="tw"><table style="min-width:520px"><tr><th>Date</th><th>Type</th><th>Personne</th><th>Détail</th><th class="n">Montant</th></tr>${cs.map(c=>`<tr><td>${fd(c.date)}</td><td>${c.t}</td><td>${esc(c.who||"—")}</td><td>${esc(c.note)}</td><td class="n">${mad(c.m)}</td></tr>`).join("")}</table></div>`:`<div class="empty">Aucune dépense ce mois-ci.</div>`)+`</div>
  <div class="box"><h2>Total général du mois</h2><div class="tw"><table style="min-width:360px"><tr><td>Charges fixes</td><td class="n">${mad(fix)}</td></tr><tr><td>Charges du mois</td><td class="n">${mad(CM)}</td></tr><tr><td><b>Total des charges</b></td><td class="n"><b>${mad(fix+CM)}</b></td></tr></table></div></div>`;
  return h}
 
@@ -860,7 +869,7 @@ function charges(){const t=tot();
  const kp=(v,l)=>`<div class="kpi"><b>${mad(v)}</b><span>${l}</span></div>`;
  const chefs=(id)=>`<option value="">— Direction —</option>`+S.emp.filter(x=>x.id!=id).map(x=>`<option value="${x.id}" ${x.id==(S.emp.find(e=>e.id==id)||{}).chef?"selected":""}>${esc(x.nom)}</option>`).join("");
  let h=`<div class="box"><div class="row"><label>Mois (suppléments et charges)<input type="month" value="${ym}" onchange="ym=this.value||ym;render()"></label></div></div><div class="box"><button class="btn" onclick="showC=true;render()">Calculer la charge du mois</button>${showC?`<div class="tw" style="margin-top:12px"><table style="min-width:320px"><tr><td>Salaires</td><td class="n">${mad(t.sal)}</td></tr><tr><td>Suppléments de salaire</td><td class="n">${mad(t.sp)}</td></tr><tr><td>Loyer</td><td class="n">${mad(t.loyer)}</td></tr><tr><td>Électricité</td><td class="n">${mad(t.elec)}</td></tr><tr><td>Autres charges</td><td class="n">${mad(t.autre)}</td></tr><tr><td><b>Charge totale du mois</b></td><td class="n"><b>${mad(t.tot)}</b></td></tr><tr><td>Soit par an</td><td class="n">${mad(an())}</td></tr></table></div>`:""}</div><div class="kpis">${kp(t.sal,"salaires")}${kp(t.sp,"suppléments de salaire")}${kp(t.loyer,"loyer")}${kp(t.elec,"électricité")}${kp(t.autre,"autres charges")}${kp(t.tot,"total par mois")}${kp(an(),"total par an")}</div>
- ${chartCh()}<div class="box"><h2>Nouvelle charge fixe (par mois)</h2><div class="row">
+ ${saisieMois()}<div class="box"><h2>Nouvelle charge fixe (par mois)</h2><div class="row">
  <label>Catégorie<select id="fc"><option>Loyer</option><option>Électricité</option><option>Autre</option></select></label>
  <label>Libellé<input id="fl" placeholder="Local, compteur…"></label>
  <label>Montant mensuel (MAD)<input type="number" id="fm" min="0" step="any" style="width:150px"></label>
@@ -895,13 +904,18 @@ function mensuel(){const t=tot(),y=ym.slice(0,4),mm=m=>S.mov.filter(x=>x.date.sl
  const mv=mm(ym);
  h+=S.art.length?`<div class="tw"><table><tr><th>Réf.</th><th>Désignation</th><th class="n">Stock début</th><th class="n">Entrées</th><th class="n">Sorties</th><th class="n">Stock fin</th><th class="n">Valeur fin</th></tr>${S.art.map(a=>{const e=mv.filter(x=>x.aid==a.id&&x.type==="E").reduce((s,x)=>s+x.qte,0),o=mv.filter(x=>x.aid==a.id&&x.type==="S").reduce((s,x)=>s+x.qte,0),c=calc(a.id,ym+"-31");return `<tr><td>${esc(a.ref)}</td><td>${esc(a.des)}</td><td class="n">${fmt(calc(a.id,ym+"-00").q)}</td><td class="n in">${fmt(e)}</td><td class="n out">${fmt(o)}</td><td class="n"><b>${fmt(c.q)}</b> ${esc(a.unite)}</td><td class="n">${mad(c.v)}</td></tr>`}).join("")}</table></div>`:`<div class="empty">Aucun article.</div>`;
  const ms=Array.from({length:12},(_,i)=>y+"-"+String(i+1).padStart(2,"0"));
- h+=`</div>${chartCh()}${jrChart(ym)}<div class="box"><h2>Détail des charges fixes par mois</h2><div class="tw"><table style="min-width:760px"><tr><th>Mois</th><th class="n">Salaires</th><th class="n">Suppléments</th><th class="n">Loyer</th><th class="n">Électricité</th><th class="n">Autres</th><th class="n">Total</th></tr>${ms.map((m,i)=>{const c=tot(m);return `<tr><td><button class="btn sec" onclick="ym='${m}';render()">${new Date(+y,i,1).toLocaleString("fr-FR",{month:"long"})}</button></td><td class="n">${mad(c.sal)}</td><td class="n">${mad(c.sp)}</td><td class="n">${mad(c.loyer)}</td><td class="n">${mad(c.elec)}</td><td class="n">${mad(c.autre)}</td><td class="n"><b>${mad(c.tot)}</b></td></tr>`}).join("")}<tr><td><b>Total ${y}</b></td>${["sal","sp","loyer","elec","autre","tot"].map(k=>`<td class="n"><b>${mad(ms.reduce((s,m)=>s+tot(m)[k],0))}</b></td>`).join("")}</tr></table></div></div>
+ h+=`</div>${hudCh()}${jrChart(ym)}<div class="box"><h2>Détail des charges fixes par mois</h2><div class="tw"><table style="min-width:760px"><tr><th>Mois</th><th class="n">Salaires</th><th class="n">Suppléments</th><th class="n">Loyer</th><th class="n">Électricité</th><th class="n">Autres</th><th class="n">Total</th></tr>${ms.map((m,i)=>{const c=tot(m);return `<tr><td><button class="btn sec" onclick="ym='${m}';render()">${new Date(+y,i,1).toLocaleString("fr-FR",{month:"long"})}</button></td><td class="n">${mad(c.sal)}</td><td class="n">${mad(c.sp)}</td><td class="n">${mad(c.loyer)}</td><td class="n">${mad(c.elec)}</td><td class="n">${mad(c.autre)}</td><td class="n"><b>${mad(c.tot)}</b></td></tr>`}).join("")}<tr><td><b>Total ${y}</b></td>${["sal","sp","loyer","elec","autre","tot"].map(k=>`<td class="n"><b>${mad(ms.reduce((s,m)=>s+tot(m)[k],0))}</b></td>`).join("")}</tr></table></div></div>
 <div class="box"><h2>Détail du mois (${ym.split("-").reverse().join("/")})</h2><div class="tw"><table style="min-width:420px"><tr><th>Poste</th><th>Détail</th><th class="n">Montant</th></tr>${S.emp.map(e=>`<tr><td>Salaire</td><td>${esc(e.nom)}${e.poste?" – "+esc(e.poste):""}</td><td class="n">${mad(+e.sal||0)}</td></tr>`+(supE(e)?`<tr><td>Supplément</td><td>${esc(e.nom)}</td><td class="n">${mad(supE(e))}</td></tr>`:"")).join("")}${S.fix.map(x=>`<tr><td>${esc(x.cat)}</td><td>${esc(x.lib)}</td><td class="n">${mad(cm(x))}</td></tr>`).join("")}<tr><td colspan="2"><b>Total du mois</b></td><td class="n"><b>${mad(t.tot)}</b></td></tr></table></div></div><div class="box"><h2>Année ${y}</h2><div class="tw"><table><tr><th>Mois</th><th class="n">Achats</th><th class="n">Valeur du stock en fin de mois</th><th class="n">Charges fixes</th></tr>${ms.map((m,i)=>`<tr><td><button class="btn sec" onclick="ym='${m}';render()">${new Date(+y,i,1).toLocaleString("fr-FR",{month:"long"})}</button></td><td class="n">${mad(ach(m))}</td><td class="n">${mad(vf(m))}</td><td class="n">${mad(tot(m).tot)}</td></tr>`).join("")}<tr><td><b>Total</b></td><td class="n"><b>${mad(ms.reduce((s,m)=>s+ach(m),0))}</b></td><td></td><td class="n"><b>${mad(an())}</b></td></tr></table></div></div>`;
  return h}
 const AK="fiche_auth_v1";let AU=null,CUR=null;
 try{AU=JSON.parse(localStorage.getItem(AK))}catch(e){AU=null}
 if(!AU||!AU.h)AU=null;if(AU&&!AU.users)AU.users=[];
 async function hs(p,s){if(!(window.crypto&&crypto.subtle))return btoa(unescape(encodeURIComponent(s+":"+p)));const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s+":"+p));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join("")}
+const rndS=()=>Array.from(crypto.getRandomValues(new Uint8Array(16))).map(x=>x.toString(16).padStart(2,"0")).join("");
+async function hs2(p,s){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(p),"PBKDF2",false,["deriveBits"]);const b=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:new TextEncoder().encode(s),iterations:150000},k,256);return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join("")}
+const PB=!!(window.crypto&&crypto.subtle&&crypto.getRandomValues);
+async function mk(p){const s=PB?rndS():Math.random().toString(36).slice(2)+Date.now().toString(36);return PB?{s,h:await hs2(p,s),v:2}:{s,h:await hs(p,s)}}
+async function chk(r,p){const t=async f=>{try{return await f()===r.h}catch(e){return false}};if(r.v===2){if(PB&&await t(()=>hs2(p,r.s)))return true;return await t(()=>hs(p,r.s))}if(await t(()=>hs(p,r.s)))return true;return PB&&await t(()=>hs2(p,r.s))}
 function setCur(n){if(AU&&n.toLowerCase()===AU.u.toLowerCase())CUR={u:AU.u,admin:true,perms:{}};else{const x=AU&&AU.users.find(y=>y.u===n);CUR=x?{u:x.u,admin:false,perms:x.perms||{},pages:x.pages}:null}}
 function ok(){if(!CUR){try{const n=sessionStorage.getItem("fiche_user");if(n)setCur(n)}catch(e){}}return !!CUR}
 function can(p){return !!CUR&&(CUR.admin||!!CUR.perms[p])}
@@ -914,9 +928,9 @@ function usr(){if(!CUR||!CUR.admin)return"";
  return `<div class="box"><h2>Nouvel utilisateur</h2><div class="row"><label>Nom d’utilisateur<input id="uu" autocomplete="off"></label><label>Clé (mot de passe)<input type="password" id="up" autocomplete="new-password"></label></div><p style="color:var(--mute);margin:12px 0 6px">Autorisations (la consultation des stocks, articles et fournisseurs est toujours permise) :</p><div class="row" style="flex-direction:column;align-items:flex-start;gap:6px">${PERMS.map(([k,l])=>`<label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px"><input type="checkbox" id="p_${k}"> ${l}</label>`).join("")}</div><p style="color:var(--mute);margin:16px 0 6px">Pages visibles dans le menu :</p><div class="pgrid">${PAGES.map(([k,l])=>`<label class="pgchk"><input type="checkbox" id="pg_${k}" ${PG_DEF.includes(k)?"checked":""}> ${l}</label>`).join("")}</div><p style="margin:12px 0 0"><button class="btn" onclick="addUser()">Ajouter l’utilisateur</button></p></div>
  <div class="box"><h2>Utilisateurs et autorisations</h2><div class="tw"><table style="min-width:760px"><tr><th>Utilisateur</th>${PERMS.map(([k,l])=>`<th>${l}</th>`).join("")}<th></th></tr><tr><td><b>${esc(AU.u)}</b> (administrateur)</td><td colspan="4">Accès complet</td><td></td></tr>${AU.users.map((x,i)=>`<tr><td>${esc(x.u)}</td>${PERMS.map(([k])=>`<td><input type="checkbox" ${x.perms&&x.perms[k]?"checked":""} onchange="setPerm(${i},'${k}',this.checked)" style="min-width:0;width:auto"></td>`).join("")}<td><button class="btn del" onclick="delUser(${i})">Supprimer</button></td></tr>`).join("")}</table></div>${AU.users.length?"":`<div class="empty">Aucun autre utilisateur.</div>`}</div>
  <div class="box"><h2>Accès aux pages du menu</h2><div class="tw"><table style="min-width:900px"><tr><th>Utilisateur</th>${PAGES.map(([k,l])=>`<th style="white-space:normal;min-width:70px">${l}</th>`).join("")}</tr>${AU.users.map((x,i)=>`<tr><td>${esc(x.u)}</td>${PAGES.map(([k])=>`<td><input type="checkbox" ${pgOn(x,k)?"checked":""} onchange="setPage(${i},'${k}',this.checked)" style="min-width:0;width:auto"></td>`).join("")}</tr>`).join("")}</table></div>${AU.users.length?"":`<div class="empty">Aucun autre utilisateur.</div>`}</div>`}
-async function addUser(){const u=$("uu").value.trim(),p=$("up").value;if(!u){alert("Saisissez un nom d’utilisateur.");return}if(p.length<4){alert("La clé doit contenir au moins 4 caractères.");return}
+async function addUser(){const u=$("uu").value.trim(),p=$("up").value;if(!u){alert("Saisissez un nom d’utilisateur.");return}if(p.length<8){alert("La clé doit contenir au moins 8 caractères.");return}
  if(u.toLowerCase()===AU.u.toLowerCase()||AU.users.some(x=>x.u.toLowerCase()===u.toLowerCase())){alert("Ce nom existe déjà.");return}
- const s=Math.random().toString(36).slice(2)+Date.now().toString(36),perms={};PERMS.forEach(([k])=>perms[k]=$("p_"+k).checked);const pages={};PAGES.forEach(([k])=>pages[k]=$("pg_"+k).checked);AU.users.push({u,s,h:await hs(p,s),perms,pages});saveAU();render()}
+ const nk=await mk(p),perms={};PERMS.forEach(([k])=>perms[k]=$("p_"+k).checked);const pages={};PAGES.forEach(([k])=>pages[k]=$("pg_"+k).checked);AU.users.push(Object.assign({u},nk,{perms,pages}));saveAU();render()}
 function setPage(i,k,v){const u=AU.users[i];if(!u.pages){u.pages={};PAGES.forEach(([q])=>u.pages[q]=pgOn(u,q))}u.pages[k]=v;saveAU()}
 function setPerm(i,k,v){AU.users[i].perms=AU.users[i].perms||{};AU.users[i].perms[k]=v;saveAU()}
 function delUser(i){if(confirm("Supprimer cet utilisateur ?")){AU.users.splice(i,1);saveAU();render()}}
@@ -926,9 +940,16 @@ function loginView(){const nw=!AU;$("nav").innerHTML="";
  if(nw&&!SETUP_OK()){$("app").innerHTML=`<div class="box" style="max-width:420px;margin:20px auto"><h2>Accès restreint</h2><p style="color:var(--mute);margin:0">Cet appareil n’est pas autorisé. Seul le propriétaire peut créer l’accès. Connectez l’appareil au cloud de la boutique avec le compte fourni par le propriétaire.</p></div>`+cloud(false);return}
  $("app").innerHTML=`<div class="box" style="max-width:420px;margin:20px auto"><h2>${nw?"Créer l’accès":"Connexion"}</h2>${nw?`<p style="color:var(--mute);margin-top:0">Choisissez un nom d’utilisateur et une clé (mot de passe). Ils seront demandés à chaque ouverture.</p>`:""}<div class="row" style="flex-direction:column;align-items:stretch"><label>Nom d’utilisateur<input id="lu" autocomplete="username"></label><label>Clé (mot de passe)<input type="password" id="lp" autocomplete="${nw?"new-password":"current-password"}"></label>${nw?`<label>Confirmer la clé<input type="password" id="lc" autocomplete="new-password"></label>`:""}<button class="btn" onclick="${nw?"creer()":"entrer()"}">${nw?"Créer et entrer":"Se connecter"}</button></div>${SY.linked?"":`<p style="text-align:center;margin:16px 0 0"><a href="#" onclick="cloudStandalone();return false" style="color:var(--acc)">Connecter cet appareil au cloud</a></p>`}</div>`;
  $("app").onkeydown=e=>{if(e.key==="Enter"){const b=$("app").querySelector(".btn");if(b)b.click()}};const f=$("lu");if(f)f.focus()}
-async function creer(){if(!SETUP_OK())return;const u=$("lu").value.trim(),p=$("lp").value;if(!u){alert("Saisissez un nom d’utilisateur.");return}if(p.length<4){alert("La clé doit contenir au moins 4 caractères.");return}if(p!==$("lc").value){alert("Les deux clés ne sont pas identiques.");return}
- const s=Math.random().toString(36).slice(2)+Date.now().toString(36);AU={u,s,h:await hs(p,s),users:[]};try{localStorage.setItem(AK,JSON.stringify(AU))}catch(e){}open_(u)}
-async function entrer(){const u=$("lu").value.trim(),p=$("lp").value,a=AU,L=u.toLowerCase();if(a&&L===a.u.toLowerCase()&&await hs(p,a.s)===a.h){open_(a.u);return}const x=(a&&a.users||[]).find(y=>y.u.toLowerCase()===L);if(x&&await hs(p,x.s)===x.h)open_(x.u);else alert("Nom d’utilisateur ou clé incorrect.")}
+async function creer(){if(!SETUP_OK())return;const u=$("lu").value.trim(),p=$("lp").value;if(!u){alert("Saisissez un nom d’utilisateur.");return}if(p.length<8){alert("La clé doit contenir au moins 8 caractères.");return}if(p!==$("lc").value){alert("Les deux clés ne sont pas identiques.");return}
+ AU=Object.assign({u,users:[]},await mk(p));try{localStorage.setItem(AK,JSON.stringify(AU))}catch(e){}open_(u)}
+async function entrer(){const u=$("lu").value.trim(),p=$("lp").value,a=AU,L=u.toLowerCase();
+ let lk={n:0,t:0};try{lk=JSON.parse(localStorage.getItem("fiche_lock"))||lk}catch(e){}
+ if(lk.t>Date.now()){alert("Trop d’essais. Réessayez dans "+Math.ceil((lk.t-Date.now())/60000)+" minute(s).");return}
+ if(a&&L===a.u.toLowerCase()&&await chk(a,p)){try{localStorage.removeItem("fiche_lock")}catch(e){}open_(a.u);return}
+ const x=(a&&a.users||[]).find(y=>y.u.toLowerCase()===L);
+ if(x&&await chk(x,p)){try{localStorage.removeItem("fiche_lock")}catch(e){}open_(x.u);return}
+ lk.n=(lk.n||0)+1;if(lk.n>=5)lk.t=Date.now()+Math.min(30,5*(lk.n-4))*60000;try{localStorage.setItem("fiche_lock",JSON.stringify(lk))}catch(e){}
+ alert("Nom d’utilisateur ou clé incorrect."+(lk.n>=5?"\nAccès bloqué temporairement.":""))}
 function logout(){CUR=null;try{sessionStorage.removeItem("fiche_user")}catch(e){}render()}
 
 /* ===== Sauvegarde / Restauration ===== */
@@ -1101,7 +1122,42 @@ window.addEventListener("offline",()=>{if(SY.linked)setSy("off")});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncSoon()});
 document.addEventListener("focusout",()=>{if(syDirty)setTimeout(()=>{if(syDirty&&!inputFocused()){syDirty=false;render()}},400)});
 if(SY.linked)setTimeout(()=>syncNow(),800);
+let lastAct=Date.now();["click","keydown","touchstart","scroll","mousemove"].forEach(e=>document.addEventListener(e,()=>{lastAct=Date.now()},{passive:true}));
+setInterval(()=>{if(CUR&&Date.now()-lastAct>15*60000){logout()}},30000);
 load();render();
+</script>
+<script>
+/* ===== Tableau de bord HUD : charges fixes + bilan mensuel ===== */
+function hudCh(){
+ const y=ym.slice(0,4),ms=Array.from({length:12},(_,i)=>y+"-"+String(i+1).padStart(2,"0")),D=ms.map(m=>tot(m)),T=D[+ym.slice(5,7)-1]||tot(ym),
+  cmJ=m=>S.jr.filter(r=>r.date.slice(0,7)===m).reduce((a,r)=>a+(r.c||[]).reduce((s,c)=>s+jn(c.m),0)+jn(r.d)+jf(r),0),
+  ach=m=>S.mov.filter(x=>x.date.slice(0,7)===m&&x.type==="E").reduce((s,x)=>s+x.qte*(x.pu??(art(x.aid)||{pu:0}).pu),0),
+  CM=cmJ(ym),AC=ach(ym),mx=Math.max(1,...D.map(d=>d.tot)),P=(cx,cy,r,a)=>[cx+r*Math.cos(a*Math.PI/180),cy+r*Math.sin(a*Math.PI/180)],
+  cx=450,cy=205,W=900,H=410,C="var(--acc)",Y="var(--acc)",mn=ym.split("-").reverse().join("/");
+ let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Tableau de bord des charges fixes ${y}" style="display:block;width:100%;max-width:100%;min-width:640px;height:auto;font-family:inherit"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--card)"/><stop offset="1" stop-color="var(--wash)"/></linearGradient><linearGradient id="hb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9ccc"/><stop offset="1" stop-color="var(--acc)"/></linearGradient><linearGradient id="ha" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C}" stop-opacity=".6"/><stop offset="1" stop-color="${C}" stop-opacity="0"/></linearGradient></defs><rect width="${W}" height="${H}" rx="14" fill="url(#hg)" stroke="var(--line)"/>`;
+ s+=`<text x="30" y="34" font-size="12" letter-spacing="2" fill="${C}">CHARGES FIXES · ${mn}</text><line x1="30" x2="250" y1="44" y2="44" stroke="${C}" stroke-opacity=".4"/>`;
+ // barres de gauche : composition du mois
+ const K=[["sal","SAL"],["sp","SUPP"],["loyer","LOY"],["elec","ELEC"],["autre","AUT"]],kmx=Math.max(1,...K.map(([k])=>T[k]));
+ K.forEach(([k,l],i)=>{const x=36+i*44,h=150*T[k]/kmx;s+=`<rect x="${x}" y="64" width="14" height="150" rx="7" fill="none" stroke="${C}" stroke-opacity=".3"/><rect x="${x}" y="${64+150-h}" width="14" height="${h}" rx="7" fill="url(#hb)"><title>${l} : ${mad(T[k])}</title></rect><text x="${x+7}" y="232" text-anchor="middle" font-size="10" fill="var(--ink)">${fmt(T[k])}</text><text x="${x+7}" y="246" text-anchor="middle" font-size="9" fill="${C}" fill-opacity=".7">${l}</text>`});
+ // gros chiffre
+ s+=`<text x="30" y="310" font-size="44" font-weight="700" fill="${Y}">${fmt(T.tot)}</text><text x="32" y="330" font-size="11" fill="var(--ink)">MAD · total charges fixes du mois</text><text x="32" y="352" font-size="11" fill="var(--mute)">Par an : ${mad(D.reduce((a,d)=>a+d.tot,0))}</text><text x="32" y="372" font-size="11" fill="var(--mute)">Salaires ${fmt(T.sal+T.sp)} · Loyer ${fmt(T.loyer)} · Élec. ${fmt(T.elec)}</text>`;
+ // anneau central
+ [[84,.35,""],[182,.3,"3 6"],[196,.5,"60 30 10 30"]].forEach(([r,o,d])=>s+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${C}" stroke-opacity="${o}" ${d?`stroke-dasharray="${d}"`:""}/>`);
+ for(let i=0;i<36;i++){const m=Math.floor(i/3),len=4+68*D[m].tot/mx,a=-90+i*10+5,[x1,y1]=P(cx,cy,92,a),[x2,y2]=P(cx,cy,92+len,a),sel=ms[m]===ym;s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${sel?"var(--ink)":Y}" stroke-opacity="${sel?1:.55}" stroke-width="${sel?4.5:3.2}" stroke-linecap="round"><title>${ms[m].split("-").reverse().join("/")} : ${mad(D[m].tot)}</title></line>`}
+ ms.forEach((m,i)=>{const [x,yy]=P(cx,cy,172,-90+i*30+15);s+=`<text x="${x}" y="${yy+4}" text-anchor="middle" font-size="11" ${m===ym?`font-weight="700" fill="${Y}"`:`fill="var(--mute)"`}>${new Date(+y,i,1).toLocaleString("fr-FR",{month:"short"}).slice(0,3)}</text>`});
+ s+=`<text x="${cx}" y="${cy-4}" text-anchor="middle" font-size="30" font-weight="700" fill="${Y}">${fmt(T.tot)}</text><text x="${cx}" y="${cy+16}" text-anchor="middle" font-size="11" fill="var(--ink)">MAD · ${mn}</text>`;
+ // courbe annuelle à droite
+ const ax=640,aw=230,ay=60,ah=110,pts=D.map((d,i)=>[ax+aw*i/11,ay+ah-ah*d.tot/mx]);
+ s+=`<text x="${ax}" y="34" font-size="12" letter-spacing="2" fill="${C}">ÉVOLUTION ${y}</text><line x1="${ax}" x2="${ax+aw}" y1="44" y2="44" stroke="${C}" stroke-opacity=".4"/><polygon points="${ax},${ay+ah} ${pts.map(p=>p.join(",")).join(" ")} ${ax+aw},${ay+ah}" fill="url(#ha)"/><polyline points="${pts.map(p=>p.join(",")).join(" ")}" fill="none" stroke="${C}" stroke-width="2"/>`;
+ const i0=+ym.slice(5,7)-1;s+=`<circle cx="${pts[i0][0]}" cy="${pts[i0][1]}" r="4.5" fill="${Y}"/>`;
+ // bilan du mois
+ const B=[["Charges fixes",T.tot],["Charges du mois (dépenses)",CM],["Total des charges",T.tot+CM],["Achats de stock",AC]];
+ s+=`<text x="${ax}" y="204" font-size="12" letter-spacing="2" fill="${C}">BILAN ${mn}</text><line x1="${ax}" x2="${ax+aw}" y1="214" y2="214" stroke="${C}" stroke-opacity=".4"/>`;
+ B.forEach(([l,v],i)=>{const yy=232+i*42,tt=i===2;s+=`<rect x="${ax}" y="${yy}" width="${aw}" height="34" rx="4" fill="${tt?Y:"none"}" fill-opacity=".14" stroke="${tt?Y:C}" stroke-opacity=".6"/><text x="${ax+10}" y="${yy+14}" font-size="10" fill="var(--mute)">${l}</text><text x="${ax+10}" y="${yy+28}" font-size="13" font-weight="700" fill="${tt?Y:"var(--ink)"}">${mad(v)}</text>`});
+ return `<div class="box" style="padding:12px"><div class="tw" style="min-width:0">${s}</svg></div></div>`}
+function saisieMois(){
+ const mn=ym.split("-").reverse().join("/");
+ return `<div class="box"><h2>Saisie du mois (${mn})</h2><p style="margin:0 0 12px;color:var(--mute);font-size:13px">Choisissez le mois en haut, puis entrez ici le montant réel de ce mois (électricité, loyer, autres). Chaque mois garde son propre montant.</p>${S.fix.length?`<div class="row">${S.fix.map((x,i)=>`<label>${esc(x.cat)} – ${esc(x.lib)} (MAD)<input type="number" min="0" step="any" value="${cm(x)}" style="width:170px;text-align:right" onchange="setCm(${i},this.value)"></label>`).join("")}</div>`:`<div class="empty">Ajoutez d’abord une charge fixe (loyer, électricité…) plus bas.</div>`}</div>`}
 </script>
 <script>
 (function(){
