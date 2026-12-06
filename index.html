@@ -227,7 +227,8 @@ function ico(n){return `<svg class="svg" viewBox="0 0 24 24" fill="none" stroke=
 const TI={bon:"file",bl:"truck",apercu:"dash",fiche:"box",articles:"tag",fournisseurs:"store",inv:"list",jour:"cal",charges:"wallet",lch:"receipt",mensuel:"bars",usr:"user",cloud:"cloud"};
 const tabs=[["bon","Bon de commande"],["bl","Bon de livraison"],["apercu","Aperçu"],["fiche","Fiche de stock"],["articles","Articles"],["fournisseurs","Fournisseurs"],["inv","Inventaire"],["jour","Situation journalière"],["charges","Charges fixes"],["lch","Les charges"],["mensuel","Bilan mensuel"],["usr","Utilisateurs"],["cloud","Cloud"]];
 let tab="apercu",cur="";
-function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+function cleanS(){if(!S||typeof S!=="object")return;COLS.forEach(k=>{if(!Array.isArray(S[k]))return;S[k]=S[k].filter(x=>x&&typeof x==="object"&&/^\d+$/.test(String(x.id)));S[k].forEach(x=>{x.id=Number(x.id)})});if(Array.isArray(S.jr))S.jr=S.jr.filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(String(r.date)))}
+function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}cleanS();
  if(!S||!S.sup){S={sup:Array.from({length:20},(_,i)=>({id:i+1,nom:"Fournisseur "+String(i+1).padStart(2,"0"),contact:"",tel:"",email:"",ville:""})),art:[],mov:[],nid:1}}
  if(!S.fix)S.fix=[];if(!S.emp)S.emp=[];if(!S.dep)S.dep=[];if(!S.pers)S.pers=[];if(!S.bc)S.bc=[];if(!S.bcl)S.bcl=[];if(!S.inv)S.inv=[];if(!S.jr)S.jr=[];
  if(typeof SY!=="undefined"&&SY.linked){S.seed1=S.seed3=S.seed4=S.seed5=S.seed6=S.seed8=1;delete S.seed2}
@@ -258,7 +259,7 @@ function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
 let _svWarn=0;function _svFail(){const t=Date.now();if(t-_svWarn>60000){_svWarn=t;alert("⚠️ ATTENTION : l’enregistrement sur cet appareil a ÉCHOUÉ.\nVos dernières modifications (y compris les suppressions) ne sont PAS sauvegardées.\n\nCauses possibles : mode navigation privée, mémoire pleine, ou stockage bloqué.\nFaites une sauvegarde .json maintenant.")}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){_svFail()}}
 const $=id=>document.getElementById(id);
-const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=n=>(Math.round(n*100)/100).toLocaleString("fr-FR");
 const mad=n=>fmt(n)+" MAD";
 const sup=id=>S.sup.find(s=>s.id==id)||{nom:"—"};
@@ -268,7 +269,7 @@ const low=a=>stock(a.id)<=a.seuil;
 function calc(id,lim){const a=art(id)||{pu:0};let q=0,v=0;S.mov.filter(m=>m.aid==id&&(!lim||m.date<=lim)).sort((x,y)=>x.date.localeCompare(y.date)||x.id-y.id).forEach(m=>{const p=m.pu??a.pu;if(m.type==="E"){q+=m.qte;v+=m.qte*p}else{const c=q>0?v/q:p;v-=m.qte*c;q-=m.qte}});return{q,v,c:q>0?v/q:a.pu}}
 const valeur=id=>calc(id).v;
 const today=()=>new Date().toISOString().slice(0,10);
-const fd=d=>d.split("-").reverse().join("/");
+const fd=d=>esc(String(d).split("-").reverse().join("/"));
 function nav(){const G=[["Stock",["bon","bl","apercu","fiche","articles","fournisseurs","inv"]],["Finances",["jour","charges","lch","mensuel"]],["Administration",["usr","cloud"]]];
  const btn=([k,l])=>`<button role="tab" aria-selected="${k===tab}" onclick="go('${k}')"><span class="ic">${ico(TI[k]||"tag")}</span><span class="lb">${l}</span></button>`;
  $("nav").innerHTML=G.map(([g,ks])=>{const it=tabs.filter(([k])=>ks.includes(k)&&tabOk(k));return it.length?`<div class="ngrp"><div class="nlabel">${g}</div>${it.map(btn).join("")}</div>`:""}).join("")+`<div class="navfoot">${syChip()}<button class="btn sec" onclick="logout()">Déconnexion${CUR?" ("+esc(CUR.u)+")":""}</button></div>`}
@@ -967,7 +968,7 @@ function mensuel(){const t=tot(),y=ym.slice(0,4),mm=m=>S.mov.filter(x=>x.date.sl
 const AK="fiche_auth_v1";let AU=null,CUR=null;
 try{AU=JSON.parse(localStorage.getItem(AK))}catch(e){AU=null}
 if(!AU||!AU.h)AU=null;if(AU&&!AU.users)AU.users=[];
-async function hs(p,s){if(!(window.crypto&&crypto.subtle))return btoa(unescape(encodeURIComponent(s+":"+p)));const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s+":"+p));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join("")}
+async function hs(p,s){if(!(window.crypto&&crypto.subtle)){alert("Connexion sécurisée (HTTPS) requise : ouvrez l’application via une adresse https://.");throw new Error("crypto indisponible")}const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s+":"+p));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join("")}
 const rndS=()=>Array.from(crypto.getRandomValues(new Uint8Array(16))).map(x=>x.toString(16).padStart(2,"0")).join("");
 async function hs2(p,s){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(p),"PBKDF2",false,["deriveBits"]);const b=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:new TextEncoder().encode(s),iterations:150000},k,256);return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join("")}
 const PB=!!(window.crypto&&crypto.subtle&&crypto.getRandomValues);
@@ -1090,6 +1091,7 @@ function syApply(r,cm){
   delete cm[key];delete SY.snap[key];return true}
  if(cur!==sn)return false;
  const d=r.data;if(d==null)return false;
+ if(Array.isArray(S[k])){if(!/^\d+$/.test(String(r.rid))||String(d.id)!==String(r.rid))return false;if(k==="jr"&&!/^\d{4}-\d{2}-\d{2}$/.test(String(d.date)))return false}
  const nh=h53(canon(d));if(cur===nh){SY.snap[key]=nh;return false}
  if(k==="auth"){AU=d;if(!AU.users)AU.users=[];try{localStorage.setItem(AK,JSON.stringify(AU))}catch(e){}if(CUR)setCur(CUR.u)}
  else if(k==="pers"){if(!S.pers.some(x=>String(x)===r.rid))S.pers.push(d.v)}
