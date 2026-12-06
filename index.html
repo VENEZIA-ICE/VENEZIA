@@ -972,12 +972,12 @@ async function hs2(p,s){const k=await crypto.subtle.importKey("raw",new TextEnco
 const PB=!!(window.crypto&&crypto.subtle&&crypto.getRandomValues);
 async function mk(p){const s=PB?rndS():Math.random().toString(36).slice(2)+Date.now().toString(36);return PB?{s,h:await hs2(p,s),v:2}:{s,h:await hs(p,s)}}
 async function chk(r,p){const t=async f=>{try{return await f()===r.h}catch(e){return false}};if(r.v===2){if(PB&&await t(()=>hs2(p,r.s)))return true;return await t(()=>hs(p,r.s))}if(await t(()=>hs(p,r.s)))return true;return PB&&await t(()=>hs2(p,r.s))}
-function profToCur(p){CUR={u:p.username||SY.email||"",admin:p.role==="admin",perms:{mov:!!p.can_mov,art:!!p.can_art,four:!!p.can_four,chg:!!p.can_chg},prof:p}}
+function profToCur(p){CUR={u:p.username||SY.email||"",admin:p.role==="admin",perms:{mov:!!p.can_mov,art:!!p.can_art,four:!!p.can_four,chg:!!p.can_chg},pages:(p.pages&&typeof p.pages==="object"&&!Array.isArray(p.pages))?p.pages:null,prof:p}}
 function ok(){if(!CUR){try{const id=sessionStorage.getItem("fiche_uid"),c=JSON.parse(localStorage.getItem(PCK)||"null");if(id&&SY.sess&&SY.uid&&id===SY.uid&&c&&c.id===id){profToCur(c);setTimeout(profRefresh,0)}}catch(e){}}return !!CUR}
 function can(p){return !!CUR&&(CUR.admin||!!CUR.perms[p])}
 function tabOk(k){if(k==="usr"||k==="cloud")return !!(CUR&&CUR.admin);if(!CUR)return false;if(CUR.admin)return true;if(CUR.pages)return !!CUR.pages[k];return ["charges","mensuel","jour","lch"].includes(k)?can("chg"):true}
 const PERMS=[["mov","Enregistrer et modifier les mouvements de stock"],["art","Gérer les articles"],["four","Gérer les fournisseurs et les paiements"],["chg","Situation journalière, charges, salaires et bilan mensuel"]];
-const PCK="fiche_prof_v1",OFK="fiche_offcred_v1",PSEL="id,username,role,can_mov,can_art,can_four,can_chg";
+const PCK="fiche_prof_v1",OFK="fiche_offcred_v1",PSEL="id,username,role,can_mov,can_art,can_four,can_chg,pages";
 let PLIST=null,PLERR="",PLOAD=false;
 async function profLoad(){
  if(!SY.uid)throw new Error("Session cloud invalide : reconnectez-vous.");
@@ -993,6 +993,12 @@ async function profList(){
  try{const r=await(await sbFetch("/rest/v1/profiles?select="+PSEL+"&order=username.asc")).json();PLIST=(Array.isArray(r)?r:[]).filter(p=>/^[0-9a-f-]{36}$/i.test(String(p.id)))}
  catch(e){PLERR=e.net||e instanceof TypeError?"Hors ligne : liste indisponible.":e.message}
  PLOAD=false;if(tab==="usr"&&!inputFocused())render()}
+async function setPage(id,k,v){
+ if(!CUR||!CUR.admin||!/^[0-9a-f-]{36}$/i.test(id)||!tabs.some(t=>t[0]===k)||k==="usr"||k==="cloud")return;
+ const p=(PLIST||[]).find(x=>x.id===id);if(!p)return;
+ const np=Object.assign({},(p.pages&&typeof p.pages==="object")?p.pages:{});if(v)np[k]=true;else delete np[k];
+ try{await sbFetch("/rest/v1/profiles?id=eq."+encodeURIComponent(id),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({pages:np})});p.pages=np}
+ catch(e){alert("Modification refusée : "+e.message);PLIST=null;render()}}
 async function setProf(id,col,v){
  if(!CUR||!CUR.admin||!/^can_(mov|art|four|chg)$/.test(col)||!/^[0-9a-f-]{36}$/i.test(id))return;
  try{await sbFetch("/rest/v1/profiles?id=eq."+encodeURIComponent(id),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({[col]:!!v})});const p=(PLIST||[]).find(x=>x.id===id);if(p)p[col]=!!v}
@@ -1002,6 +1008,8 @@ function usr(){if(!CUR||!CUR.admin)return"";
  const cb=(p,k)=>`<td><input type="checkbox" ${p.role==="admin"||p["can_"+k]?"checked":""} ${p.role==="admin"?"disabled":""} onchange="setProf('${p.id}','can_${k}',this.checked)" style="min-width:0;width:auto"></td>`;
  return `<div class="box"><h2>Utilisateurs et autorisations</h2><p style="color:var(--mute);margin:0 0 12px">Les comptes se créent dans Supabase (Authentication &gt; Users &gt; Add user). Le profil apparaît ici sans aucun droit : cochez ses autorisations. La consultation du stock, des articles et des fournisseurs est toujours permise. Les droits sont appliqués par le cloud lui-même.</p>${PLERR?`<p class="out">${esc(PLERR)}</p>`:""}
  <div class="tw"><table style="min-width:760px"><tr><th>Compte</th><th>Rôle</th>${PERMS.map(([k,l])=>`<th style="white-space:normal">${l}</th>`).join("")}</tr>${(PLIST||[]).map(p=>`<tr><td>${esc(p.username)}${p.id===SY.uid?" (vous)":""}</td><td>${p.role==="admin"?"Administrateur":"Employé"}</td>${PERMS.map(([k])=>cb(p,k)).join("")}</tr>`).join("")}</table></div>${(PLIST||[]).length?"":`<div class="empty">Aucun profil.</div>`}
+ <h2 style="margin-top:20px">Pages autorisées par utilisateur</h2><p style="color:var(--mute);margin:0 0 12px">Cochez les pages que chaque employé peut ouvrir. Une page décochée est cachée dans son menu. Les administrateurs voient tout.</p>
+ <div class="tw"><table style="min-width:900px"><tr><th>Compte</th>${tabs.filter(([k])=>k!=="usr"&&k!=="cloud").map(([k,l])=>`<th style="white-space:normal">${l}</th>`).join("")}</tr>${(PLIST||[]).filter(p=>p.role!=="admin").map(p=>`<tr><td>${esc(p.username)}</td>${tabs.filter(([k])=>k!=="usr"&&k!=="cloud").map(([k])=>`<td><input type="checkbox" ${p.pages&&p.pages[k]?"checked":""} onchange="setPage('${p.id}','${k}',this.checked)" style="min-width:0;width:auto"></td>`).join("")}</tr>`).join("")}</table></div>${(PLIST||[]).some(p=>p.role!=="admin")?"":`<div class="empty">Aucun employé : créez un compte dans Supabase.</div>`}
  <div class="row" style="margin-top:12px"><button class="btn sec" onclick="PLIST=null;render()">Actualiser</button></div></div>`}
 function offGet(em){try{return(JSON.parse(localStorage.getItem(OFK))||{})[em]||null}catch(e){return null}}
 async function offPut(em,pw,p){if(!PB)return;try{const m=JSON.parse(localStorage.getItem(OFK))||{},k=await mk(pw);m[em]=Object.assign({},k,{prof:p});localStorage.setItem(OFK,JSON.stringify(m))}catch(e){}}
