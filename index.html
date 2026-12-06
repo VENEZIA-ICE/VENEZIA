@@ -965,50 +965,94 @@ function mensuel(){const t=tot(),y=ym.slice(0,4),mm=m=>S.mov.filter(x=>x.date.sl
  h+=`</div>${hudCh()}${jrChart(ym)}<div class="box"><h2>Détail des charges fixes par mois</h2><div class="tw"><table style="min-width:760px"><tr><th>Mois</th><th class="n">Salaires</th><th class="n">Suppléments</th><th class="n">Loyer</th><th class="n">Électricité</th><th class="n">Autres</th><th class="n">Total</th></tr>${ms.map((m,i)=>{const c=tot(m);return `<tr><td><button class="btn sec" onclick="ym='${m}';render()">${new Date(+y,i,1).toLocaleString("fr-FR",{month:"long"})}</button></td><td class="n">${mad(c.sal)}</td><td class="n">${mad(c.sp)}</td><td class="n">${mad(c.loyer)}</td><td class="n">${mad(c.elec)}</td><td class="n">${mad(c.autre)}</td><td class="n"><b>${mad(c.tot)}</b></td></tr>`}).join("")}<tr><td><b>Total ${y}</b></td>${["sal","sp","loyer","elec","autre","tot"].map(k=>`<td class="n"><b>${mad(ms.reduce((s,m)=>s+tot(m)[k],0))}</b></td>`).join("")}</tr></table></div></div>
 <div class="box"><h2>Détail du mois (${ym.split("-").reverse().join("/")})</h2><div class="tw"><table style="min-width:420px"><tr><th>Poste</th><th>Détail</th><th class="n">Montant</th></tr>${S.emp.map(e=>`<tr><td>Salaire</td><td>${esc(e.nom)}${e.poste?" – "+esc(e.poste):""}</td><td class="n">${mad(+e.sal||0)}</td></tr>`+(supE(e)?`<tr><td>Supplément</td><td>${esc(e.nom)}</td><td class="n">${mad(supE(e))}</td></tr>`:"")).join("")}${S.fix.map(x=>`<tr><td>${esc(x.cat)}</td><td>${esc(x.lib)}</td><td class="n">${mad(cm(x))}</td></tr>`).join("")}<tr><td colspan="2"><b>Total du mois</b></td><td class="n"><b>${mad(t.tot)}</b></td></tr></table></div></div><div class="box"><h2>Année ${y}</h2><div class="tw"><table><tr><th>Mois</th><th class="n">Achats</th><th class="n">Valeur du stock en fin de mois</th><th class="n">Charges fixes</th></tr>${ms.map((m,i)=>`<tr><td><button class="btn sec" onclick="ym='${m}';render()">${new Date(+y,i,1).toLocaleString("fr-FR",{month:"long"})}</button></td><td class="n">${mad(ach(m))}</td><td class="n">${mad(vf(m))}</td><td class="n">${mad(tot(m).tot)}</td></tr>`).join("")}<tr><td><b>Total</b></td><td class="n"><b>${mad(ms.reduce((s,m)=>s+ach(m),0))}</b></td><td></td><td class="n"><b>${mad(an())}</b></td></tr></table></div></div>`;
  return h}
-const AK="fiche_auth_v1";let AU=null,CUR=null;
-try{AU=JSON.parse(localStorage.getItem(AK))}catch(e){AU=null}
-if(!AU||!AU.h)AU=null;if(AU&&!AU.users)AU.users=[];
+let CUR=null;
 async function hs(p,s){if(!(window.crypto&&crypto.subtle)){alert("Connexion sécurisée (HTTPS) requise : ouvrez l’application via une adresse https://.");throw new Error("crypto indisponible")}const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s+":"+p));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join("")}
 const rndS=()=>Array.from(crypto.getRandomValues(new Uint8Array(16))).map(x=>x.toString(16).padStart(2,"0")).join("");
 async function hs2(p,s){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(p),"PBKDF2",false,["deriveBits"]);const b=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:new TextEncoder().encode(s),iterations:150000},k,256);return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join("")}
 const PB=!!(window.crypto&&crypto.subtle&&crypto.getRandomValues);
 async function mk(p){const s=PB?rndS():Math.random().toString(36).slice(2)+Date.now().toString(36);return PB?{s,h:await hs2(p,s),v:2}:{s,h:await hs(p,s)}}
 async function chk(r,p){const t=async f=>{try{return await f()===r.h}catch(e){return false}};if(r.v===2){if(PB&&await t(()=>hs2(p,r.s)))return true;return await t(()=>hs(p,r.s))}if(await t(()=>hs(p,r.s)))return true;return PB&&await t(()=>hs2(p,r.s))}
-function setCur(n){if(AU&&n.toLowerCase()===AU.u.toLowerCase())CUR={u:AU.u,admin:true,perms:{}};else{const x=AU&&AU.users.find(y=>y.u===n);CUR=x?{u:x.u,admin:false,perms:x.perms||{},pages:x.pages}:null}}
-function ok(){if(!CUR){try{const n=sessionStorage.getItem("fiche_user");if(n)setCur(n)}catch(e){}}return !!CUR}
+function profToCur(p){CUR={u:p.username||SY.email||"",admin:p.role==="admin",perms:{mov:!!p.can_mov,art:!!p.can_art,four:!!p.can_four,chg:!!p.can_chg},prof:p}}
+function ok(){if(!CUR){try{const id=sessionStorage.getItem("fiche_uid"),c=JSON.parse(localStorage.getItem(PCK)||"null");if(id&&SY.sess&&SY.uid&&id===SY.uid&&c&&c.id===id){profToCur(c);setTimeout(profRefresh,0)}}catch(e){}}return !!CUR}
 function can(p){return !!CUR&&(CUR.admin||!!CUR.perms[p])}
 function tabOk(k){if(k==="usr"||k==="cloud")return !!(CUR&&CUR.admin);if(!CUR)return false;if(CUR.admin)return true;if(CUR.pages)return !!CUR.pages[k];return ["charges","mensuel","jour","lch"].includes(k)?can("chg"):true}
-const PAGES=tabs.filter(([k])=>k!=="usr"&&k!=="cloud"),PG_DEF=["bon","bl","apercu","fiche","articles","fournisseurs","inv"];
-const pgOn=(x,k)=>x.pages?!!x.pages[k]:(["charges","mensuel","jour","lch"].includes(k)?!!(x.perms&&x.perms.chg):true);
-function saveAU(){try{localStorage.setItem(AK,JSON.stringify(AU))}catch(e){_svFail()}}
 const PERMS=[["mov","Enregistrer et modifier les mouvements de stock"],["art","Gérer les articles"],["four","Gérer les fournisseurs et les paiements"],["chg","Situation journalière, charges, salaires et bilan mensuel"]];
+const PCK="fiche_prof_v1",OFK="fiche_offcred_v1",PSEL="id,username,role,can_mov,can_art,can_four,can_chg";
+let PLIST=null,PLERR="",PLOAD=false;
+async function profLoad(){
+ if(!SY.uid)throw new Error("Session cloud invalide : reconnectez-vous.");
+ const r=await(await sbFetch("/rest/v1/profiles?select="+PSEL+"&id=eq."+encodeURIComponent(SY.uid))).json();
+ if(!Array.isArray(r)||!r.length){const e=new Error("Ce compte n’a pas de profil autorisé. Demandez à l’administrateur de l’activer.");e.noprof=true;throw e}
+ return r[0]}
+async function profRefresh(){
+ if(!CUR||!SY.sess)return;
+ try{const p=await profLoad(),old=JSON.stringify(CUR.prof);profToCur(p);try{localStorage.setItem(PCK,JSON.stringify(p))}catch(e){}if(old!==JSON.stringify(p)&&!inputFocused())render()}
+ catch(e){if(e.noprof||e.auth)logout()}}
+async function profList(){
+ PLOAD=true;PLERR="";PLIST=[];
+ try{const r=await(await sbFetch("/rest/v1/profiles?select="+PSEL+"&order=username.asc")).json();PLIST=(Array.isArray(r)?r:[]).filter(p=>/^[0-9a-f-]{36}$/i.test(String(p.id)))}
+ catch(e){PLERR=e.net||e instanceof TypeError?"Hors ligne : liste indisponible.":e.message}
+ PLOAD=false;if(tab==="usr"&&!inputFocused())render()}
+async function setProf(id,col,v){
+ if(!CUR||!CUR.admin||!/^can_(mov|art|four|chg)$/.test(col)||!/^[0-9a-f-]{36}$/i.test(id))return;
+ try{await sbFetch("/rest/v1/profiles?id=eq."+encodeURIComponent(id),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({[col]:!!v})});const p=(PLIST||[]).find(x=>x.id===id);if(p)p[col]=!!v}
+ catch(e){alert("Modification refusée : "+e.message);PLIST=null;render()}}
 function usr(){if(!CUR||!CUR.admin)return"";
- return `<div class="box"><h2>Nouvel utilisateur</h2><div class="row"><label>Nom d’utilisateur<input id="uu" autocomplete="off"></label><label>Clé (mot de passe)<input type="password" id="up" autocomplete="new-password"></label></div><p style="color:var(--mute);margin:12px 0 6px">Autorisations (la consultation des stocks, articles et fournisseurs est toujours permise) :</p><div class="row" style="flex-direction:column;align-items:flex-start;gap:6px">${PERMS.map(([k,l])=>`<label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px"><input type="checkbox" id="p_${k}"> ${l}</label>`).join("")}</div><p style="color:var(--mute);margin:16px 0 6px">Pages visibles dans le menu :</p><div class="pgrid">${PAGES.map(([k,l])=>`<label class="pgchk"><input type="checkbox" id="pg_${k}" ${PG_DEF.includes(k)?"checked":""}> ${l}</label>`).join("")}</div><p style="margin:12px 0 0"><button class="btn" onclick="addUser()">Ajouter l’utilisateur</button></p></div>
- <div class="box"><h2>Utilisateurs et autorisations</h2><div class="tw"><table style="min-width:760px"><tr><th>Utilisateur</th>${PERMS.map(([k,l])=>`<th>${l}</th>`).join("")}<th></th></tr><tr><td><b>${esc(AU.u)}</b> (administrateur)</td><td colspan="4">Accès complet</td><td></td></tr>${AU.users.map((x,i)=>`<tr><td>${esc(x.u)}</td>${PERMS.map(([k])=>`<td><input type="checkbox" ${x.perms&&x.perms[k]?"checked":""} onchange="setPerm(${i},'${k}',this.checked)" style="min-width:0;width:auto"></td>`).join("")}<td><button class="btn del" onclick="delUser(${i})">Supprimer</button></td></tr>`).join("")}</table></div>${AU.users.length?"":`<div class="empty">Aucun autre utilisateur.</div>`}</div>
- <div class="box"><h2>Accès aux pages du menu</h2><div class="tw"><table style="min-width:900px"><tr><th>Utilisateur</th>${PAGES.map(([k,l])=>`<th style="white-space:normal;min-width:70px">${l}</th>`).join("")}</tr>${AU.users.map((x,i)=>`<tr><td>${esc(x.u)}</td>${PAGES.map(([k])=>`<td><input type="checkbox" ${pgOn(x,k)?"checked":""} onchange="setPage(${i},'${k}',this.checked)" style="min-width:0;width:auto"></td>`).join("")}</tr>`).join("")}</table></div>${AU.users.length?"":`<div class="empty">Aucun autre utilisateur.</div>`}</div>`}
-async function addUser(){const u=$("uu").value.trim(),p=$("up").value;if(!u){alert("Saisissez un nom d’utilisateur.");return}if(p.length<8){alert("La clé doit contenir au moins 8 caractères.");return}
- if(u.toLowerCase()===AU.u.toLowerCase()||AU.users.some(x=>x.u.toLowerCase()===u.toLowerCase())){alert("Ce nom existe déjà.");return}
- const nk=await mk(p),perms={};PERMS.forEach(([k])=>perms[k]=$("p_"+k).checked);const pages={};PAGES.forEach(([k])=>pages[k]=$("pg_"+k).checked);AU.users.push(Object.assign({u},nk,{perms,pages}));saveAU();render()}
-function setPage(i,k,v){const u=AU.users[i];if(!u.pages){u.pages={};PAGES.forEach(([q])=>u.pages[q]=pgOn(u,q))}u.pages[k]=v;saveAU()}
-function setPerm(i,k,v){AU.users[i].perms=AU.users[i].perms||{};AU.users[i].perms[k]=v;saveAU()}
-function delUser(i){if(confirm("Supprimer cet utilisateur ?")){AU.users.splice(i,1);saveAU();render()}}
-function open_(n){setCur(n);try{sessionStorage.setItem("fiche_user",n)}catch(e){}render()}
-const SETUP_OK=()=>location.hash==="#admin-setup";
-function loginView(){const nw=!AU;$("nav").innerHTML="";
- if(nw&&!SETUP_OK()){$("app").innerHTML=`<div class="box" style="max-width:420px;margin:20px auto"><h2>Accès restreint</h2><p style="color:var(--mute);margin:0">Cet appareil n’est pas autorisé. Seul le propriétaire peut créer l’accès. Connectez l’appareil au cloud de la boutique avec le compte fourni par le propriétaire.</p></div>`+cloud(false);return}
- $("app").innerHTML=`<div class="box" style="max-width:420px;margin:20px auto"><h2>${nw?"Créer l’accès":"Connexion"}</h2>${nw?`<p style="color:var(--mute);margin-top:0">Choisissez un nom d’utilisateur et une clé (mot de passe). Ils seront demandés à chaque ouverture.</p>`:""}<div class="row" style="flex-direction:column;align-items:stretch"><label>Nom d’utilisateur<input id="lu" autocomplete="username"></label><label>Clé (mot de passe)<input type="password" id="lp" autocomplete="${nw?"new-password":"current-password"}"></label>${nw?`<label>Confirmer la clé<input type="password" id="lc" autocomplete="new-password"></label>`:""}<button class="btn" onclick="${nw?"creer()":"entrer()"}">${nw?"Créer et entrer":"Se connecter"}</button></div>${SY.linked?"":`<p style="text-align:center;margin:16px 0 0"><a href="#" onclick="cloudStandalone();return false" style="color:var(--acc)">Connecter cet appareil au cloud</a></p>`}</div>`;
- $("app").onkeydown=e=>{if(e.key==="Enter"){const b=$("app").querySelector(".btn");if(b)b.click()}};const f=$("lu");if(f)f.focus()}
-async function creer(){if(!SETUP_OK())return;const u=$("lu").value.trim(),p=$("lp").value;if(!u){alert("Saisissez un nom d’utilisateur.");return}if(p.length<8){alert("La clé doit contenir au moins 8 caractères.");return}if(p!==$("lc").value){alert("Les deux clés ne sont pas identiques.");return}
- AU=Object.assign({u,users:[]},await mk(p));try{localStorage.setItem(AK,JSON.stringify(AU))}catch(e){}open_(u)}
-async function entrer(){const u=$("lu").value.trim(),p=$("lp").value,a=AU,L=u.toLowerCase();
+ if(PLIST===null){if(!PLOAD)profList();return `<div class="box"><h2>Utilisateurs et autorisations</h2><div class="empty">Chargement…</div></div>`}
+ const cb=(p,k)=>`<td><input type="checkbox" ${p.role==="admin"||p["can_"+k]?"checked":""} ${p.role==="admin"?"disabled":""} onchange="setProf('${p.id}','can_${k}',this.checked)" style="min-width:0;width:auto"></td>`;
+ return `<div class="box"><h2>Utilisateurs et autorisations</h2><p style="color:var(--mute);margin:0 0 12px">Les comptes se créent dans Supabase (Authentication &gt; Users &gt; Add user). Le profil apparaît ici sans aucun droit : cochez ses autorisations. La consultation du stock, des articles et des fournisseurs est toujours permise. Les droits sont appliqués par le cloud lui-même.</p>${PLERR?`<p class="out">${esc(PLERR)}</p>`:""}
+ <div class="tw"><table style="min-width:760px"><tr><th>Compte</th><th>Rôle</th>${PERMS.map(([k,l])=>`<th style="white-space:normal">${l}</th>`).join("")}</tr>${(PLIST||[]).map(p=>`<tr><td>${esc(p.username)}${p.id===SY.uid?" (vous)":""}</td><td>${p.role==="admin"?"Administrateur":"Employé"}</td>${PERMS.map(([k])=>cb(p,k)).join("")}</tr>`).join("")}</table></div>${(PLIST||[]).length?"":`<div class="empty">Aucun profil.</div>`}
+ <div class="row" style="margin-top:12px"><button class="btn sec" onclick="PLIST=null;render()">Actualiser</button></div></div>`}
+function offGet(em){try{return(JSON.parse(localStorage.getItem(OFK))||{})[em]||null}catch(e){return null}}
+async function offPut(em,pw,p){if(!PB)return;try{const m=JSON.parse(localStorage.getItem(OFK))||{},k=await mk(pw);m[em]=Object.assign({},k,{prof:p});localStorage.setItem(OFK,JSON.stringify(m))}catch(e){}}
+function openUser(p){profToCur(p);try{sessionStorage.setItem("fiche_uid",p.id)}catch(e){}syState=SY.sess?"idle":"off";render();syncSoon()}
+function loginView(){$("nav").innerHTML="";
+ $("app").innerHTML=`<div class="box" style="max-width:420px;margin:20px auto"><h2>Connexion</h2><p style="color:var(--mute);margin-top:0">Connectez-vous avec le compte créé par l’administrateur.</p><div class="row" style="flex-direction:column;align-items:stretch"><label>E-mail<input id="lu" type="email" autocomplete="username"></label><label>Mot de passe<input type="password" id="lp" autocomplete="current-password"></label><button class="btn" id="lbtn" onclick="entrer()">Se connecter</button></div></div>`;
+ $("app").onkeydown=e=>{if(e.key==="Enter"){const b=$("lbtn");if(b&&!b.disabled)b.click()}};const f=$("lu");if(f)f.focus()}
+async function cloudBootstrap(p){
+ const bakS=JSON.stringify(S),bakSY=JSON.stringify(SY);
+ try{
+  const rows=await(await sbFetch("/rest/v1/records?select=key&limit=1")).json();
+  SY.snap={};SY.cursor=null;
+  if(rows.length){
+   if(!confirm("Cet appareil n’est pas encore synchronisé.\n\nIl va être aligné sur le cloud : ses données locales ("+S.art.length+" articles, "+S.mov.length+" mouvements) seront remplacées.\n\nContinuer ?"))throw Object.assign(new Error("Connexion annulée."),{cancel:true});
+   COLS.forEach(k=>S[k]=[]);S.pers=[];SY.linked=true;
+   await syPull();
+   S.seed1=1;S.seed3=1;S.seed4=1;S.seed5=1;S.seed6=1;S.seed8=1;delete S.seed2;
+   if(!S.sup.length)throw new Error("Le cloud ne contient pas de fournisseurs (ou ce compte n’a pas le droit de les lire).");
+   _save0()}
+  else{if(p.role!=="admin")throw new Error("Le cloud est vide : l’administrateur doit d’abord se connecter pour y envoyer les données.");SY.linked=true}
+  syPersist();syState="idle"}
+ catch(e){S=JSON.parse(bakS);const k=JSON.parse(bakSY);SY=k;SY.linked=false;SY.sess=null;syPersist();_save0();throw e}}
+async function entrer(){
+ const em=$("lu").value.trim().toLowerCase(),pw=$("lp").value;
+ if(!em||!pw){alert("Saisissez l’e-mail et le mot de passe.");return}
  let lk={n:0,t:0};try{lk=JSON.parse(localStorage.getItem("fiche_lock"))||lk}catch(e){}
  if(lk.t>Date.now()){alert("Trop d’essais. Réessayez dans "+Math.ceil((lk.t-Date.now())/60000)+" minute(s).");return}
- if(a&&L===a.u.toLowerCase()&&await chk(a,p)){try{localStorage.removeItem("fiche_lock")}catch(e){}open_(a.u);return}
- const x=(a&&a.users||[]).find(y=>y.u.toLowerCase()===L);
- if(x&&await chk(x,p)){try{localStorage.removeItem("fiche_lock")}catch(e){}open_(x.u);return}
- lk.n=(lk.n||0)+1;if(lk.n>=5)lk.t=Date.now()+Math.min(30,5*(lk.n-4))*60000;try{localStorage.setItem("fiche_lock",JSON.stringify(lk))}catch(e){}
- alert("Nom d’utilisateur ou clé incorrect."+(lk.n>=5?"\nAccès bloqué temporairement.":""))}
-function logout(){CUR=null;try{sessionStorage.removeItem("fiche_user")}catch(e){}render()}
+ const b=$("lbtn");b.disabled=true;
+ try{
+  await sbSignIn(em,pw);
+  const p=await profLoad();
+  if(!SY.linked)await cloudBootstrap(p);
+  try{localStorage.removeItem("fiche_lock");localStorage.removeItem("fiche_auth_v1");localStorage.setItem(PCK,JSON.stringify(p))}catch(e){}
+  await offPut(em,pw,p);
+  SY.email=em;syPersist();openUser(p);return
+ }catch(e){
+  if(e.net||(e instanceof TypeError)){
+   const o=offGet(em);
+   if(o&&await chk(o,pw)){SY.sess=null;SY.uid=o.prof.id;openUser(o.prof);return}
+   alert("Pas de connexion internet. La première connexion d’un compte sur cet appareil doit se faire en ligne.")
+  }else{
+   SY.sess=null;SY.uid=null;syPersist();
+   if(e.badcreds){lk.n=(lk.n||0)+1;if(lk.n>=5)lk.t=Date.now()+Math.min(30,5*(lk.n-4))*60000;try{localStorage.setItem("fiche_lock",JSON.stringify(lk))}catch(x){}}
+   if(!e.cancel||e.message)alert(e.message+(e.badcreds&&lk.n>=5?"\nAccès bloqué temporairement.":""))}
+ }
+ if(b){b.disabled=false}}
+async function logout(){
+ if(SY.linked&&SY.sess&&navigator.onLine){try{await Promise.race([syncNow(),new Promise(r=>setTimeout(r,4000))])}catch(e){}}
+ CUR=null;PLIST=null;
+ try{sessionStorage.removeItem("fiche_uid");sessionStorage.removeItem("fiche_sess");localStorage.removeItem(PCK)}catch(e){}
+ SY.sess=null;SY.uid=null;syPersist();render()}
 
 /* ===== Sauvegarde / Restauration ===== */
 const BKK="fiche_lastbk_v1";
@@ -1025,7 +1069,7 @@ function bkBox(){
  <p style="margin:12px 0 0;color:var(--mute);font-size:13px">« Sauvegarder » télécharge un fichier .json avec toutes les données (articles, mouvements, fournisseurs, employés, charges, utilisateurs). Gardez-le sur Drive ou envoyez-le sur WhatsApp. « Restaurer » remplace les données de cet appareil par celles du fichier.</p></div>`}
 async function bkSave(){
  if(!CUR||!CUR.admin)return;
- const pack={type:"venezia-ice-backup",version:1,date:new Date().toISOString(),stock:S,auth:AU};
+ const pack={type:"venezia-ice-backup",version:1,date:new Date().toISOString(),stock:S};
  await dlSave("Sauvegarde_Venezia_Ice_"+today()+".json",JSON.stringify(pack),"application/json;charset=utf-8");
  try{localStorage.setItem(BKK,new Date().toISOString())}catch(e){}
  render()}
@@ -1040,7 +1084,6 @@ function bkRestore(inp){
   const n=fd(String(d.date||"").slice(0,10)||today());
   if(!confirm("Restaurer la sauvegarde du "+n+" ?\n\n"+st.art.length+" articles, "+st.mov.length+" mouvements.\nLes données actuelles de cet appareil seront remplacées."+(SY.linked?"\n\nAttention : le cloud sera aussi mis à jour avec ces données, sur tous les appareils.":"")))return;
   S=st;
-  if(d.auth&&d.auth.u&&d.auth.h&&Array.isArray(d.auth.users)){AU=d.auth;try{localStorage.setItem(AK,JSON.stringify(AU))}catch(e){}setCur(CUR.u)}
   save();load();
   if(!CUR)logout();
   alert("Sauvegarde restaurée.");go("apercu")};
@@ -1051,12 +1094,14 @@ const SB_URL="https://ublgbcjmzkbilrlpgmyv.supabase.co",SB_KEY="sb_publishable_T
 const SYK="fiche_sync_v1",COLS=["sup","art","mov","dep","fix","emp","bc","bcl","inv","jr"];
 let SY={linked:false,sess:null,cursor:null,snap:{},email:"",last:null};
 try{const x=JSON.parse(localStorage.getItem(SYK));if(x&&typeof x==="object")SY=Object.assign(SY,x)}catch(e){}
+SY.sess=null;try{const x=JSON.parse(sessionStorage.getItem("fiche_sess"));if(x&&x.access_token)SY.sess=x}catch(e){}
+if(SY.snap)delete SY.snap["auth:main"];
 let syState=SY.linked?"idle":"off",syMsg="",syBusy=false,syAgain=false,syTimer=null,syDirty=false,_lu=0;
 function uid(){let v=Date.now()*1000+Math.floor(Math.random()*1000);if(v<=_lu)v=_lu+1;_lu=v;return v}
-function syPersist(){try{localStorage.setItem(SYK,JSON.stringify(SY))}catch(e){}}
+function syPersist(){try{localStorage.setItem(SYK,JSON.stringify(Object.assign({},SY,{sess:null})));if(SY.sess)sessionStorage.setItem("fiche_sess",JSON.stringify(SY.sess));else sessionStorage.removeItem("fiche_sess")}catch(e){}}
 function canon(v){if(v===null||typeof v!=="object")return JSON.stringify(v);if(Array.isArray(v))return"["+v.map(canon).join(",")+"]";return"{"+Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>JSON.stringify(k)+":"+canon(v[k])).join(",")+"}"}
 function h53(s){let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return(4294967296*(2097151&b)+(a>>>0)).toString(36)}
-function syItems(){const o=[];COLS.forEach(k=>(S[k]||[]).forEach(x=>{if(x&&x.id!=null)o.push([k+":"+x.id,k,String(x.id),x])}));(S.pers||[]).forEach(n=>o.push(["pers:"+n,"pers",String(n),{v:n}]));if(AU&&AU.h)o.push(["auth:main","auth","main",AU]);return o}
+function syItems(){const o=[];COLS.forEach(k=>(S[k]||[]).forEach(x=>{if(x&&x.id!=null)o.push([k+":"+x.id,k,String(x.id),x])}));(S.pers||[]).forEach(n=>o.push(["pers:"+n,"pers",String(n),{v:n}]));return o}
 function syMap(){const m={};syItems().forEach(([key,k,r,d])=>m[key]=h53(canon(d)));return m}
 function syPending(){const m=syMap();let n=0;Object.keys(m).forEach(k=>{if(SY.snap[k]!==m[k])n++});Object.keys(SY.snap).forEach(k=>{if(!(k in m))n++});return n}
 function inputFocused(){const a=document.activeElement;return !!a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)}
@@ -1069,8 +1114,8 @@ function syErr(st,t){let m=t,c="";try{const j=JSON.parse(t);m=j.message||j.msg||
 async function sbSignIn(email,pw){
  let r;try{r=await fetch(SB_URL+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({email,password:pw})})}catch(e){e.net=true;e.message="Pas de connexion internet.";throw e}
  const j=await r.json().catch(()=>({}));
- if(!r.ok)throw new Error(/invalid/i.test(j.error_description||j.msg||"")?"E-mail ou mot de passe du compte cloud incorrect.":(j.error_description||j.msg||j.message||"Erreur "+r.status));
- SY.sess={access_token:j.access_token,refresh_token:j.refresh_token,expires_at:Date.now()+(j.expires_in||3600)*1000};SY.email=email;syPersist()}
+ if(!r.ok){const bad=/invalid/i.test(j.error_description||j.msg||"");const e=new Error(bad?"E-mail ou mot de passe incorrect.":(j.error_description||j.msg||j.message||"Erreur "+r.status));e.badcreds=bad;throw e}
+ SY.sess={access_token:j.access_token,refresh_token:j.refresh_token,expires_at:Date.now()+(j.expires_in||3600)*1000};SY.email=email;SY.uid=(j.user&&j.user.id)||null;syPersist()}
 async function syToken(){
  if(!SY.sess){const e=new Error("Session cloud absente.");e.auth=true;throw e}
  if(SY.sess.expires_at-60000>Date.now())return;
@@ -1085,6 +1130,7 @@ async function sbFetch(path,opt){
  if(!r.ok){let t="";try{t=await r.text()}catch(e){}const e=new Error(syErr(r.status,t));if(r.status===401)e.auth=true;throw e}
  return r}
 function syApply(r,cm){
+ if(r.kind==="auth")return false;
  const key=r.key,k=r.kind,cur=cm[key],sn=SY.snap[key];
  if(r.deleted){if(cur===undefined){delete SY.snap[key];return false}
   if(k==="pers"){S.pers=S.pers.filter(x=>String(x)!==r.rid)}else if(Array.isArray(S[k])){S[k]=S[k].filter(x=>String(x.id)!==r.rid)}else return false;
@@ -1093,8 +1139,7 @@ function syApply(r,cm){
  const d=r.data;if(d==null)return false;
  if(Array.isArray(S[k])){if(!/^\d+$/.test(String(r.rid))||String(d.id)!==String(r.rid))return false;if(k==="jr"&&!/^\d{4}-\d{2}-\d{2}$/.test(String(d.date)))return false}
  const nh=h53(canon(d));if(cur===nh){SY.snap[key]=nh;return false}
- if(k==="auth"){AU=d;if(!AU.users)AU.users=[];try{localStorage.setItem(AK,JSON.stringify(AU))}catch(e){}if(CUR)setCur(CUR.u)}
- else if(k==="pers"){if(!S.pers.some(x=>String(x)===r.rid))S.pers.push(d.v)}
+ if(k==="pers"){if(!S.pers.some(x=>String(x)===r.rid))S.pers.push(d.v)}
  else if(Array.isArray(S[k])){const i=S[k].findIndex(x=>String(x.id)===r.rid);if(i>=0)S[k][i]=d;else S[k].push(d)}
  else return false;
  cm[key]=nh;SY.snap[key]=nh;return true}
@@ -1120,6 +1165,7 @@ async function syPull(){
 function syRender(){if(inputFocused()){syDirty=true;return}render()}
 async function syncNow(manual){
  if(!SY.linked)return;
+ if(!SY.sess){if(manual)alert("Session cloud absente : déconnectez-vous puis reconnectez-vous.");return}
  if(syBusy){syAgain=true;return}
  syBusy=true;setSy("sync");
  try{
@@ -1135,47 +1181,14 @@ async function syncNow(manual){
   if(manual&&syState==="off")alert("Hors ligne : les changements seront envoyés dès que la connexion reviendra.")}
  syBusy=false;if(syAgain){syAgain=false;syncSoon()}}
 function syncSoon(){if(!SY.linked)return;clearTimeout(syTimer);syTimer=setTimeout(()=>syncNow(),1500)}
-function cloud(sa){
+function cloud(){
  const pend=SY.linked?syPending():0;
  const stTxt={ok:"synchronisé",sync:"synchronisation en cours…",off:"hors ligne (les changements partiront au retour d’internet)",err:"erreur : "+syMsg,auth:"session expirée, reconnectez-vous",idle:"en attente"}[syState]||"";
- let h=(sa?`<p style="max-width:520px;margin:16px auto 0"><a href="#" onclick="render();return false" style="color:var(--acc)">← Retour à la connexion</a></p>`:"")+`<div class="box" style="${sa?"max-width:520px;margin:12px auto":""}"><h2>Cloud : synchronisation entre appareils</h2>`;
- if(SY.linked)h+=`<p style="margin:0 0 6px"><b>Connecté</b> : ${esc(SY.email)}</p><p style="margin:0 0 6px;color:var(--mute)">État : ${esc(stTxt)}${SY.last?" · dernière synchro : "+esc(new Date(SY.last).toLocaleString("fr-FR")):""}</p><p style="margin:0 0 12px;color:var(--mute)">${pend} modification(s) en attente d’envoi</p><div class="row"><button class="btn" onclick="syncNow(true)">Synchroniser maintenant</button><button class="btn del" onclick="cloudDisconnect()">Déconnecter cet appareil du cloud</button></div><p style="margin:12px 0 0;color:var(--mute);font-size:13px">L’application fonctionne sans internet : tout est enregistré sur cet appareil, puis envoyé automatiquement quand la connexion revient.</p>`;
- else h+=`<p style="margin:0 0 12px;color:var(--mute)">Connectez cet appareil au compte cloud de la boutique pour partager les mêmes données entre plusieurs téléphones. L’application continue de fonctionner sans internet.</p><div class="row" style="flex-direction:column;align-items:stretch"><label>E-mail du compte cloud<input id="cem" type="email" autocomplete="username"></label><label>Mot de passe du compte cloud<input id="cpw" type="password" autocomplete="current-password"></label><button class="btn" id="cbtn" onclick="cloudConnect()">Se connecter au cloud</button></div>`;
- return h+`</div>`}
-function cloudStandalone(){$("app").innerHTML=cloud(true);const f=$("cem");if(f)f.focus()}
-async function cloudConnect(){
- const em=$("cem").value.trim(),pw=$("cpw").value;
- if(!em||!pw){alert("Saisissez l’e-mail et le mot de passe du compte cloud.");return}
- const b=$("cbtn");b.disabled=true;b.textContent="Connexion…";
- const bakS=JSON.stringify(S),bakA=AU?JSON.stringify(AU):null,bakSY=JSON.stringify(SY);
- const undo=()=>{S=JSON.parse(bakS);AU=bakA?JSON.parse(bakA):null;SY=JSON.parse(bakSY);SY.linked=false;SY.sess=null;syPersist();_save0();saveAU0()};
- try{
-  await sbSignIn(em,pw);
-  const rows=await(await sbFetch("/rest/v1/records?select=key&limit=1")).json();
-  SY.snap={};SY.cursor=null;
-  if(rows.length){
-   if(!confirm("Le cloud contient déjà des données.\n\nCet appareil va être aligné sur le cloud : ses données locales ("+S.art.length+" articles, "+S.mov.length+" mouvements) seront remplacées.\n\nContinuer ?\n(Conseil : faites d’abord une sauvegarde .json.)")){SY.sess=null;syPersist();b.disabled=false;b.textContent="Se connecter au cloud";return}
-   COLS.forEach(k=>S[k]=[]);S.pers=[];SY.linked=true;
-   await syPull();
-   S.seed1=1;S.seed3=1;S.seed4=1;S.seed5=1;S.seed6=1;S.seed8=1;delete S.seed2;if(!S.sup.length)throw new Error("Le cloud ne contient pas de fournisseurs : données incomplètes.");
-   _save0()}
-  else SY.linked=true;
-  syPersist();syState="idle";
-  await syncNow(true);
-  if(syState==="ok"||syState==="idle"){alert("Cet appareil est connecté au cloud.")}
-  render()
- }catch(e){
-  undo();
-  b.disabled=false;b.textContent="Se connecter au cloud";
-  alert(e.net||e instanceof TypeError?"Pas de connexion internet : impossible de se connecter au cloud maintenant.":e.message)}}
-function cloudDisconnect(){
- if(!confirm("Déconnecter cet appareil du cloud ?\n\nLes données restent sur cet appareil mais ne seront plus synchronisées."))return;
- SY={linked:false,sess:null,cursor:null,snap:{},email:"",last:null};syPersist();syState="off";render()}
-const _save0=save,saveAU0=saveAU,_open0=open_;
+ return `<div class="box"><h2>Cloud : synchronisation entre appareils</h2><p style="margin:0 0 6px"><b>Connecté</b> : ${esc(SY.email)}</p><p style="margin:0 0 6px;color:var(--mute)">État : ${esc(stTxt)}${SY.last?" · dernière synchro : "+esc(new Date(SY.last).toLocaleString("fr-FR")):""}</p><p style="margin:0 0 12px;color:var(--mute)">${pend} modification(s) en attente d’envoi</p><div class="row"><button class="btn" onclick="syncNow(true)">Synchroniser maintenant</button></div><p style="margin:12px 0 0;color:var(--mute);font-size:13px">L’application fonctionne sans internet : tout est enregistré sur cet appareil, puis envoyé automatiquement quand la connexion revient. Chaque personne se connecte avec son propre compte ; les droits sont appliqués par le cloud.</p></div>`}
+const _save0=save;
 save=function(){_save0();syncSoon()};
-saveAU=function(){saveAU0();syncSoon()};
-open_=function(n){_open0(n);syncSoon()};
-setInterval(()=>{if(SY.linked&&!document.hidden)syncNow()},30000);
+const _go0=go;go=function(t){if(t==="usr")PLIST=null;_go0(t)};
+setInterval(()=>{if(SY.linked&&SY.sess&&!document.hidden)syncNow()},30000);
 window.addEventListener("online",()=>syncSoon());
 window.addEventListener("offline",()=>{if(SY.linked)setSy("off")});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncSoon()});
